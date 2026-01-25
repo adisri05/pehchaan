@@ -1,5 +1,12 @@
 import { Link } from "react-router-dom";
-import { Bell, CheckCircle2, AlertCircle, Clock, FileText, UserCheck } from "lucide-react";
+import {
+  Bell,
+  CheckCircle2,
+  AlertCircle,
+  Clock,
+  FileText,
+  UserCheck,
+} from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -8,7 +15,24 @@ import Footer from "@/components/Footer";
 import notificationsData from "@/data/notifications.json";
 import { formatDistanceToNow } from "date-fns";
 
+// ✅ Safe notification type
+interface Notification {
+  id: string;
+  type: string;
+  title: string;
+  message: string;
+  timestamp: string;
+  priority: string;
+  read: boolean;
+  case_id?: string;
+}
+
 const Notifications = () => {
+  // ✅ Defensive fallback (production safe)
+  const notifications: Notification[] = Array.isArray(notificationsData)
+    ? notificationsData
+    : [];
+
   const getIcon = (type: string) => {
     switch (type) {
       case "match":
@@ -37,6 +61,9 @@ const Notifications = () => {
     }
   };
 
+  const unread = notifications.filter((n) => !n.read);
+  const read = notifications.filter((n) => n.read);
+
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar />
@@ -48,23 +75,24 @@ const Notifications = () => {
               <h1 className="text-3xl md:text-4xl font-bold text-foreground mb-2">
                 Notifications
               </h1>
-              <p className="text-muted-foreground">Stay updated on your cases and matches</p>
+              <p className="text-muted-foreground">
+                Stay updated on your cases and matches
+              </p>
             </div>
             <Button variant="outline" size="sm">
               Mark All as Read
             </Button>
           </div>
 
-          {/* Unread Notifications */}
-          <div className="space-y-4 mb-8">
-            <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
-              <Bell className="h-5 w-5" />
-              New Notifications
-            </h2>
+          {/* UNREAD */}
+          {unread.length > 0 && (
+            <div className="space-y-4 mb-8">
+              <h2 className="text-lg font-semibold flex items-center gap-2">
+                <Bell className="h-5 w-5" />
+                New Notifications
+              </h2>
 
-            {notificationsData
-              .filter((notif) => !notif.read)
-              .map((notification, index) => (
+              {unread.map((notification, index) => (
                 <Card
                   key={notification.id}
                   className={`p-4 hover:shadow-md transition-all animate-fade-in ${getPriorityColor(
@@ -73,23 +101,26 @@ const Notifications = () => {
                   style={{ animationDelay: `${index * 0.05}s` }}
                 >
                   <div className="flex gap-4">
-                    <div className="flex-shrink-0 mt-1">{getIcon(notification.type)}</div>
+                    <div className="flex-shrink-0 mt-1">
+                      {getIcon(notification.type)}
+                    </div>
 
                     <div className="flex-1 min-w-0">
                       <div className="flex items-start justify-between gap-2 mb-2">
-                        <h3 className="font-semibold text-card-foreground">
-                          {notification.title}
-                        </h3>
-                        <Badge variant="secondary" className="text-xs whitespace-nowrap">
-                          {formatDistanceToNow(new Date(notification.timestamp), {
-                            addSuffix: true,
-                          })}
+                        <h3 className="font-semibold">{notification.title}</h3>
+                        <Badge variant="secondary" className="text-xs">
+                          {formatDistanceToNow(
+                            new Date(notification.timestamp),
+                            { addSuffix: true }
+                          )}
                         </Badge>
                       </div>
 
-                      <p className="text-sm text-muted-foreground mb-3">{notification.message}</p>
+                      <p className="text-sm text-muted-foreground mb-3">
+                        {notification.message}
+                      </p>
 
-                      <div className="flex flex-col sm:flex-row gap-2">
+                      <div className="flex gap-2">
                         {notification.case_id && (
                           <Link to={`/cases/${notification.case_id}`}>
                             <Button variant="outline" size="sm">
@@ -105,42 +136,49 @@ const Notifications = () => {
                   </div>
                 </Card>
               ))}
-          </div>
+            </div>
+          )}
 
-          {/* Read Notifications */}
-          <div className="space-y-4">
-            <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
-              <Clock className="h-5 w-5" />
-              Earlier
-            </h2>
+          {/* READ */}
+          {read.length > 0 && (
+            <div className="space-y-4">
+              <h2 className="text-lg font-semibold flex items-center gap-2">
+                <Clock className="h-5 w-5" />
+                Earlier
+              </h2>
 
-            {notificationsData
-              .filter((notif) => notif.read)
-              .map((notification) => (
+              {read.map((notification) => (
                 <Card
                   key={notification.id}
                   className="p-4 opacity-60 hover:opacity-100 transition-opacity"
                 >
                   <div className="flex gap-4">
-                    <div className="flex-shrink-0 mt-1">{getIcon(notification.type)}</div>
+                    <div className="flex-shrink-0 mt-1">
+                      {getIcon(notification.type)}
+                    </div>
 
                     <div className="flex-1 min-w-0">
                       <div className="flex items-start justify-between gap-2 mb-2">
-                        <h3 className="font-semibold text-card-foreground">
-                          {notification.title}
-                        </h3>
-                        <span className="text-xs text-muted-foreground whitespace-nowrap">
-                          {formatDistanceToNow(new Date(notification.timestamp), {
-                            addSuffix: true,
-                          })}
+                        <h3 className="font-semibold">{notification.title}</h3>
+                        <span className="text-xs text-muted-foreground">
+                          {formatDistanceToNow(
+                            new Date(notification.timestamp),
+                            { addSuffix: true }
+                          )}
                         </span>
                       </div>
 
-                      <p className="text-sm text-muted-foreground mb-2">{notification.message}</p>
+                      <p className="text-sm text-muted-foreground mb-2">
+                        {notification.message}
+                      </p>
 
                       {notification.case_id && (
                         <Link to={`/cases/${notification.case_id}`}>
-                          <Button variant="link" size="sm" className="p-0 h-auto">
+                          <Button
+                            variant="link"
+                            size="sm"
+                            className="p-0 h-auto"
+                          >
                             View Case →
                           </Button>
                         </Link>
@@ -149,17 +187,19 @@ const Notifications = () => {
                   </div>
                 </Card>
               ))}
-          </div>
+            </div>
+          )}
 
-          {/* Empty State if no notifications */}
-          {notificationsData.length === 0 && (
+          {/* EMPTY */}
+          {notifications.length === 0 && (
             <Card className="p-12 text-center">
               <Bell className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-              <h3 className="text-lg font-semibold text-card-foreground mb-2">
+              <h3 className="text-lg font-semibold mb-2">
                 No Notifications Yet
               </h3>
               <p className="text-muted-foreground">
-                You'll see notifications here when there are updates on your cases
+                You'll see notifications here when there are updates on your
+                cases
               </p>
             </Card>
           )}

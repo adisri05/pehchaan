@@ -9,6 +9,8 @@ import { useToast } from "@/hooks/use-toast";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 
+const BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000";
+
 const Upload = () => {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string>("");
@@ -18,32 +20,31 @@ const Upload = () => {
 
   const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    if (file) {
-      if (!file.type.startsWith("image/")) {
-        toast({
-          title: "Invalid file type",
-          description: "Please select an image file",
-          variant: "destructive",
-        });
-        return;
-      }
+    if (!file) return;
 
-      if (file.size > 10 * 1024 * 1024) {
-        toast({
-          title: "File too large",
-          description: "Please select an image under 10MB",
-          variant: "destructive",
-        });
-        return;
-      }
-
-      setSelectedFile(file);
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setPreviewUrl(reader.result as string);
-      };
-      reader.readAsDataURL(file);
+    if (!file.type.startsWith("image/")) {
+      toast({
+        title: "Invalid file type",
+        description: "Please select an image file",
+        variant: "destructive",
+      });
+      return;
     }
+
+    if (file.size > 10 * 1024 * 1024) {
+      toast({
+        title: "File too large",
+        description: "Please select an image under 10MB",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setSelectedFile(file);
+
+    const reader = new FileReader();
+    reader.onloadend = () => setPreviewUrl(reader.result as string);
+    reader.readAsDataURL(file);
   };
 
   const handleRemove = () => {
@@ -52,26 +53,56 @@ const Upload = () => {
   };
 
   const handleUpload = async () => {
-    if (!selectedFile) {
-      toast({
-        title: "No file selected",
-        description: "Please select a photo first",
-        variant: "destructive",
-      });
-      return;
-    }
+    if (!selectedFile || isUploading) return;
 
     setIsUploading(true);
 
-    // Simulate upload and processing
-    setTimeout(() => {
-      setIsUploading(false);
-      toast({
-        title: "Photo uploaded successfully",
-        description: "Searching for matches...",
+    try {
+      const formData = new FormData();
+      formData.append("file", selectedFile);
+
+      const res = await fetch(`${BASE_URL}/search?top=5`, {
+        method: "POST",
+        body: formData,
       });
-      navigate("/matches");
-    }, 2000);
+
+      if (!res.ok) throw new Error("Image processing failed");
+
+      const data = await res.json();
+
+      if (!Array.isArray(data.matches)) {
+        throw new Error("Invalid server response");
+      }
+
+      if (data.matches.length === 0) {
+        toast({
+          title: "No matches found",
+          description: "No similar face detected in the database",
+          variant: "destructive",
+        });
+        setIsUploading(false);
+        return;
+      }
+
+      toast({
+        title: "Matches found",
+        description: `${data.matches.length} possible match(es) detected`,
+      });
+
+      navigate("/matches", {
+        state: { matches: data.matches },
+      });
+    } catch (err) {
+      console.error("Upload error:", err);
+      toast({
+        title: "Upload failed",
+        description:
+          err instanceof Error ? err.message : "Something went wrong",
+        variant: "destructive",
+      });
+    } finally {
+      setIsUploading(false);
+    }
   };
 
   return (
@@ -90,18 +121,18 @@ const Upload = () => {
           </div>
 
           <Card className="p-6 space-y-6">
-            {/* Upload Instructions */}
             <div className="bg-secondary/30 p-4 rounded-lg space-y-2">
-              <h3 className="font-semibold text-card-foreground">Photo Guidelines:</h3>
+              <h3 className="font-semibold text-card-foreground">
+                Photo Guidelines:
+              </h3>
               <ul className="text-sm text-muted-foreground space-y-1 list-disc list-inside">
                 <li>Use a clear, front-facing photo</li>
-                <li>Face should be clearly visible and well-lit</li>
-                <li>Maximum file size: 10MB</li>
-                <li>Supported formats: JPG, PNG, WEBP</li>
+                <li>Face should be visible and well-lit</li>
+                <li>Max size: 10MB</li>
+                <li>Formats: JPG, PNG, WEBP</li>
               </ul>
             </div>
 
-            {/* Upload Area */}
             {!previewUrl ? (
               <div className="border-2 border-dashed border-border rounded-lg p-12 text-center hover:border-primary transition-colors">
                 <Label htmlFor="photo-upload" className="cursor-pointer">
@@ -109,16 +140,15 @@ const Upload = () => {
                     <div className="h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center">
                       <UploadIcon className="h-8 w-8 text-primary" />
                     </div>
-                    <div>
-                      <p className="font-medium text-foreground mb-1">
-                        Click to upload or drag and drop
-                      </p>
-                      <p className="text-sm text-muted-foreground">
-                        PNG, JPG, WEBP up to 10MB
-                      </p>
-                    </div>
+                    <p className="font-medium text-foreground mb-1">
+                      Click to upload or drag and drop
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      PNG, JPG, WEBP up to 10MB
+                    </p>
                   </div>
                 </Label>
+
                 <Input
                   id="photo-upload"
                   type="file"
@@ -129,12 +159,11 @@ const Upload = () => {
               </div>
             ) : (
               <div className="space-y-4">
-                {/* Preview */}
                 <div className="relative rounded-lg overflow-hidden border bg-muted">
                   <img
                     src={previewUrl}
                     alt="Preview"
-                    className="w-full h-auto max-h-96 object-contain"
+                    className="w-full max-h-96 object-contain"
                   />
                   <Button
                     variant="destructive"
@@ -146,11 +175,10 @@ const Upload = () => {
                   </Button>
                 </div>
 
-                {/* File Info */}
                 <div className="flex items-center gap-3 p-3 bg-secondary/30 rounded-lg">
                   <ImageIcon className="h-5 w-5 text-primary" />
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-card-foreground truncate">
+                    <p className="text-sm font-medium truncate">
                       {selectedFile?.name}
                     </p>
                     <p className="text-xs text-muted-foreground">
@@ -161,20 +189,6 @@ const Upload = () => {
               </div>
             )}
 
-            {/* Additional Information */}
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="additional-info">
-                  Additional Information (Optional)
-                </Label>
-                <Input
-                  id="additional-info"
-                  placeholder="Any additional details about the person..."
-                />
-              </div>
-            </div>
-
-            {/* Upload Button */}
             <Button
               className="w-full"
               size="lg"
@@ -195,11 +209,10 @@ const Upload = () => {
             </Button>
           </Card>
 
-          {/* Privacy Notice */}
           <Card className="mt-6 p-4 bg-secondary/30">
             <p className="text-sm text-muted-foreground">
-              🔒 <strong>Privacy Notice:</strong> All uploaded photos are handled securely and used
-              only for matching purposes. We do not share your information without consent.
+              🔒 <strong>Privacy Notice:</strong> All uploaded photos are
+              processed securely.
             </p>
           </Card>
         </div>

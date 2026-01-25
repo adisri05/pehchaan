@@ -17,24 +17,51 @@ import { useToast } from "@/hooks/use-toast";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 
+const BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000";
+
 const ReportFound = () => {
   const { toast } = useToast();
   const navigate = useNavigate();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (isSubmitting) return;
+
     setIsSubmitting(true);
 
-    // Simulate form submission
-    setTimeout(() => {
-      setIsSubmitting(false);
+    try {
+      const form = e.currentTarget;
+      const formData = new FormData(form);
+
+      const res = await fetch(`${BASE_URL}/report/found`, {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!res.ok) throw new Error("Failed to submit report");
+
+      const data = await res.json();
+
       toast({
         title: "Report submitted successfully",
-        description: "Authorities have been notified. Case ID: FP011",
+        description: data?.case_id
+          ? `Case ID: ${data.case_id}`
+          : "Authorities have been notified.",
       });
+
       navigate("/cases");
-    }, 2000);
+    } catch (err) {
+      console.error("Found report error:", err);
+      toast({
+        title: "Submission failed",
+        description:
+          err instanceof Error ? err.message : "Something went wrong",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -59,218 +86,139 @@ const ReportFound = () => {
 
           <form onSubmit={handleSubmit}>
             <Card className="p-6 space-y-6">
-              {/* Important Notice */}
               <div className="bg-success/10 border border-success/20 rounded-lg p-4">
                 <p className="text-sm text-foreground">
-                  <strong>Thank you for helping!</strong> Your report will help us match this person
-                  with their family. Please provide accurate information.
+                  <strong>Thank you for helping!</strong> Please provide
+                  accurate information.
                 </p>
               </div>
 
               {/* Person Details */}
               <div className="space-y-4">
-                <h3 className="text-lg font-semibold text-card-foreground">Person Details</h3>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="name">Name (if known)</Label>
-                    <Input id="name" placeholder="Unknown if not sure" />
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="age">Approximate Age *</Label>
-                    <Input id="age" type="number" placeholder="Estimated age" required />
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="gender">Gender *</Label>
-                    <Select required>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select gender" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="male">Male</SelectItem>
-                        <SelectItem value="female">Female</SelectItem>
-                        <SelectItem value="unknown">Unknown</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="height">Approximate Height</Label>
-                    <Input id="height" placeholder="e.g., 5'8&quot;" />
-                  </div>
-                </div>
-              </div>
-
-              {/* Location Details */}
-              <div className="space-y-4">
-                <h3 className="text-lg font-semibold text-card-foreground">Where Found</h3>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="city">City *</Label>
-                    <Input id="city" placeholder="City where found" required />
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="state">State *</Label>
-                    <Select required>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select state" />
-                      </SelectTrigger>
-                      <SelectContent className="max-h-60">
-                        <SelectItem value="Maharashtra">Maharashtra</SelectItem>
-                        <SelectItem value="Gujarat">Gujarat</SelectItem>
-                        <SelectItem value="Delhi">Delhi</SelectItem>
-                        <SelectItem value="Karnataka">Karnataka</SelectItem>
-                        <SelectItem value="Tamil Nadu">Tamil Nadu</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div className="space-y-2 md:col-span-2">
-                    <Label htmlFor="found-location">Detailed Location *</Label>
-                    <Input id="found-location" placeholder="Exact address or landmark" required />
-                  </div>
-
-                  <div className="space-y-2 md:col-span-2">
-                    <Label htmlFor="found-date">Date & Time Found *</Label>
-                    <Input id="found-date" type="datetime-local" required />
-                  </div>
-                </div>
-              </div>
-
-              {/* Condition & Description */}
-              <div className="space-y-4">
                 <h3 className="text-lg font-semibold text-card-foreground">
-                  Condition & Description
+                  Person Details
                 </h3>
 
-                <div className="space-y-2">
-                  <Label htmlFor="condition">Person's Condition *</Label>
-                  <Select required>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select condition" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="healthy">Healthy and conscious</SelectItem>
-                      <SelectItem value="injured">Injured</SelectItem>
-                      <SelectItem value="disoriented">Disoriented/confused</SelectItem>
-                      <SelectItem value="unconscious">Unconscious</SelectItem>
-                      <SelectItem value="unable-communicate">Unable to communicate</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="description">Physical Description *</Label>
-                  <Textarea
-                    id="description"
-                    placeholder="Clothing, physical features, any distinguishing marks..."
-                    rows={4}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <Input name="name" placeholder="Name (if known)" />
+                  <Input
+                    name="age"
+                    type="number"
+                    placeholder="Approximate Age *"
                     required
                   />
-                </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="marks">Distinguishing Features</Label>
-                  <Input
-                    id="marks"
-                    placeholder="Scars, tattoos, birthmarks, etc."
-                  />
-                </div>
+                  <Select name="gender" required>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select gender" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="male">Male</SelectItem>
+                      <SelectItem value="female">Female</SelectItem>
+                      <SelectItem value="unknown">Unknown</SelectItem>
+                    </SelectContent>
+                  </Select>
 
-                <div className="space-y-2">
-                  <Label htmlFor="belongings">Personal Belongings</Label>
-                  <Input
-                    id="belongings"
-                    placeholder="ID cards, bags, jewelry, etc."
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="photo">Upload Photo *</Label>
-                  <Input id="photo" type="file" accept="image/*" required />
-                  <p className="text-xs text-muted-foreground">
-                    Please upload a clear photo (with consent if person is conscious)
-                  </p>
+                  <Input name="height" placeholder="Approximate Height" />
                 </div>
               </div>
 
-              {/* Reporter Information */}
+              {/* Location */}
               <div className="space-y-4">
-                <h3 className="text-lg font-semibold text-card-foreground">Your Information</h3>
+                <h3 className="text-lg font-semibold text-card-foreground">
+                  Where Found
+                </h3>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="reporter-name">Your Name *</Label>
-                    <Input id="reporter-name" placeholder="Enter your name" required />
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="phone">Contact Number *</Label>
-                    <Input id="phone" type="tel" placeholder="+91-XXXXXXXXXX" required />
-                  </div>
-
-                  <div className="space-y-2 md:col-span-2">
-                    <Label htmlFor="email">Email (Optional)</Label>
-                    <Input id="email" type="email" placeholder="your@email.com" />
-                  </div>
+                  <Input name="city" placeholder="City *" required />
+                  <Input name="state" placeholder="State *" required />
+                  <Input
+                    name="found_location"
+                    placeholder="Detailed Location *"
+                    required
+                    className="md:col-span-2"
+                  />
+                  <Input
+                    type="datetime-local"
+                    name="found_datetime"
+                    required
+                    className="md:col-span-2"
+                  />
                 </div>
+              </div>
+
+              {/* Condition */}
+              <div className="space-y-4">
+                <Select name="condition" required>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Person's Condition *" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="healthy">Healthy</SelectItem>
+                    <SelectItem value="injured">Injured</SelectItem>
+                    <SelectItem value="disoriented">Disoriented</SelectItem>
+                    <SelectItem value="unconscious">Unconscious</SelectItem>
+                    <SelectItem value="unable_to_communicate">
+                      Unable to communicate
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+
+                <Textarea
+                  name="description"
+                  placeholder="Physical description, clothing, marks..."
+                  rows={4}
+                  required
+                />
+
+                <Input name="marks" placeholder="Distinguishing features" />
+                <Input name="belongings" placeholder="Personal belongings" />
+                <Input type="file" name="photo" accept="image/*" required />
+              </div>
+
+              {/* Reporter */}
+              <div className="space-y-4">
+                <Input
+                  name="reporter_name"
+                  placeholder="Your Name *"
+                  required
+                />
+                <Input name="phone" placeholder="Contact Number *" required />
+                <Input name="email" placeholder="Email (optional)" />
               </div>
 
               {/* Current Location */}
               <div className="space-y-4">
-                <h3 className="text-lg font-semibold text-card-foreground">
-                  Current Location of Person
-                </h3>
+                <Select name="current_location" required>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Current Location of Person *" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="police_station">
+                      Police Station
+                    </SelectItem>
+                    <SelectItem value="hospital">Hospital</SelectItem>
+                    <SelectItem value="shelter">Shelter Home</SelectItem>
+                    <SelectItem value="with_reporter">With Reporter</SelectItem>
+                    <SelectItem value="other">Other</SelectItem>
+                  </SelectContent>
+                </Select>
 
-                <div className="space-y-2">
-                  <Label htmlFor="current-location">Where is the person now? *</Label>
-                  <Select required>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select current location" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="police-station">At Police Station</SelectItem>
-                      <SelectItem value="hospital">At Hospital</SelectItem>
-                      <SelectItem value="shelter">At Shelter Home</SelectItem>
-                      <SelectItem value="with-reporter">With me</SelectItem>
-                      <SelectItem value="other">Other location</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="current-address">Current Address/Facility Name *</Label>
-                  <Input
-                    id="current-address"
-                    placeholder="Name and address of facility or location"
-                    required
-                  />
-                </div>
+                <Input
+                  name="current_address"
+                  placeholder="Current Address / Facility *"
+                  required
+                />
               </div>
 
-              {/* Submit Button */}
-              <Button type="submit" className="w-full" size="lg" disabled={isSubmitting}>
-                {isSubmitting ? (
-                  <>
-                    <span className="animate-spin mr-2">⏳</span>
-                    Submitting Report...
-                  </>
-                ) : (
-                  <>
-                    <Users className="h-5 w-5 mr-2" />
-                    Submit Found Person Report
-                  </>
-                )}
+              <Button
+                type="submit"
+                className="w-full"
+                size="lg"
+                disabled={isSubmitting}
+              >
+                {isSubmitting ? "Submitting..." : "Submit Found Person Report"}
               </Button>
-
-              <p className="text-xs text-muted-foreground text-center">
-                By submitting this report, you confirm that all information provided is accurate.
-                Authorities will contact you for verification.
-              </p>
             </Card>
           </form>
         </div>
